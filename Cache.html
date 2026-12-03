@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Machine 9: 8-Way BSA Cache Simulator (LRU vs MRU)</title>
+<style>
+:root{--bg:#f2f5f7;--panel:#fff;--ink:#16232b;--mute:#5d6e78;--line:#d3dde3;--hit:#0f7b6c;--hitbg:#d9f2ec;--miss:#b4540a;--missbg:#fde6d0;--cell:#eef2f4}
+@media (prefers-color-scheme:dark){:root{--bg:#10181d;--panel:#17222a;--ink:#e6eef2;--mute:#92a5b0;--line:#2b3b45;--hit:#4fd1b9;--hitbg:#12403a;--miss:#f0a25c;--missbg:#4a2c10;--cell:#1f2d36}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif;padding:20px;max-width:1200px;margin-inline:auto}
+h1{font-size:1.4rem;margin:0 0 4px}h2{font-size:1.05rem;margin:0 0 8px}
+p.sub{color:var(--mute);margin:0 0 16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px}
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;align-items:end;margin-bottom:16px}
+label{display:flex;flex-direction:column;font-size:.82rem;color:var(--mute);gap:3px}
+input,select,textarea,button{font:inherit;padding:6px 8px;border:1px solid var(--line);border-radius:5px;background:var(--panel);color:var(--ink)}
+button{cursor:pointer;background:var(--hit);color:#fff;border-color:var(--hit);font-weight:600}
+button.sec{background:var(--panel);color:var(--ink);border-color:var(--line)}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--hit);outline-offset:2px}
+textarea{width:100%;min-height:50px;font-family:ui-monospace,monospace;font-size:.85rem}
+#err{color:var(--miss);font-weight:600;min-height:1.4em;margin:6px 0}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:16px}
+.grid{max-height:340px;overflow:auto;border:1px solid var(--line);border-radius:5px;padding:6px}
+.row{display:flex;gap:3px;margin-bottom:3px;align-items:center}
+.sl{width:54px;font-size:.75rem;color:var(--mute);flex:none}
+.c{flex:1;min-width:34px;text-align:center;background:var(--cell);border-radius:3px;font:.78rem ui-monospace,monospace;padding:3px 0}
+.c.hit{background:var(--hitbg);color:var(--hit);font-weight:700;outline:2px solid var(--hit)}
+.c.miss{background:var(--missbg);color:var(--miss);font-weight:700;outline:2px solid var(--miss)}
+table{width:100%;border-collapse:collapse;margin:10px 0;font-size:.9rem}
+td{padding:3px 6px;border-bottom:1px solid var(--line)}td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.log{height:200px;overflow:auto;font:.78rem/1.45 ui-monospace,monospace;border:1px solid var(--line);border-radius:5px;padding:6px;white-space:pre-wrap}
+.log .h{color:var(--hit)}.log .m{color:var(--miss)}
+.note{font-size:.8rem;color:var(--mute);margin-top:12px}
+</style>
+</head>
+<body>
+<h1>Machine 9: 8-Way Block Set Associative Cache</h1>
+<p class="sub">LRU vs MRU replacement. Main memory: 1024 blocks. Both policies run on the same access sequence.</p>
+
+<div class="card">
+<div class="controls">
+  <label>Block size (words)<input id="B" type="number" value="4" min="2"></label>
+  <label>Cache blocks<input id="N" type="number" value="16" min="8"></label>
+  <label>Read policy<select id="lt"><option value="0">Non-load-through</option><option value="1">Load-through</option></select></label>
+  <label>Test case<select id="tc"><option value="seq">Sequential</option><option value="mid">Mid-repeat</option><option value="rnd">Random (64)</option><option value="cus">Custom</option></select></label>
+  <label>Cache time (ns)<input id="tcache" type="number" value="1" min="0" step="any"></label>
+  <label>Memory time (ns/word)<input id="tmem" type="number" value="10" min="0" step="any"></label>
+  <label>View<select id="mode"><option value="step">Step-by-step animation</option><option value="final">Final snapshot only</option></select></label>
+  <label>Speed (ms/step)<input id="spd" type="number" value="250" min="20"></label>
+</div>
+<label id="cusw" hidden>Custom sequence (block numbers, comma or space separated)<textarea id="cus">0,1,2,3,4,5,6,7,0,1,2,3</textarea></label>
+<div style="display:flex;gap:8px;flex-wrap:wrap"><button id="run">Run simulation</button><button class="sec" id="skip">Skip to end</button></div>
+<div id="err" role="alert"></div>
+<div id="seq" class="note"></div>
+</div>
+
+<div class="cols" style="margin-top:16px">
+  <div class="card" id="p-LRU"></div>
+  <div class="card" id="p-MRU"></div>
+</div>
+
+<p class="note">Assumptions (the project spec gives no timing formulas, so these are editable above): hit = cache time. Non-load-through miss = cache time + block size x memory time + cache time (load block into cache, then read it from cache). Load-through miss = cache time + memory time (word goes to the CPU as it arrives; the rest of the block loads in parallel). Set = block mod number of sets; sets = cache blocks / 8.</p>
+
+<script>
+const W=8;
+const $=id=>document.getElementById(id);
+let timer=null,results={};
+
+function gen(type,n){
+  const rng=k=>Array.from({length:k},(_,i)=>i), rev=a=>[...a].reverse();
+  if(type==='seq'){const a=rng(2*n);return [...a,...a];}
+  if(type==='mid'){const s=[rng(n),rng(2*n),rng(2*n)];return [...s.flat(),...s.map(rev).flat()];}
+  if(type==='rnd')return Array.from({length:64},()=>Math.floor(Math.random()*1024));
+  return $('cus').value.split(/[\s,]+/).filter(Boolean).map(Number);
+}
+
+// Simulate one replacement policy; returns per-access records with cache snapshots.
+function sim(seq,B,N,lt,pol,tc,tm){
+  const sets=N/W, cache=Array.from({length:sets},()=>Array(W).fill(null));
+  const recs=[];
+  seq.forEach((b,i)=>{
+    const s=b%sets, set=cache[s];
+    let w=set.findIndex(x=>x&&x.b===b), hit=w>=0, ev=null, t;
+    if(hit){set[w].t=i;t=tc;}
+    else{
+      w=set.findIndex(x=>!x);                      // free way first
+      if(w<0){                                     // set full: evict by policy
+        w=0;
+        for(let k=1;k<W;k++) if(pol==='LRU'?set[k].t<set[w].t:set[k].t>set[w].t) w=k;
+        ev=set[w].b;
+      }
+      set[w]={b,t:i};
+      t=lt?tc+tm:tc+B*tm+tc;
+    }
+    recs.push({i,b,s,w,hit,ev,t,snap:cache.map(r=>r.map(x=>x?x.b:null))});
+  });
+  return recs;
+}
+
+function render(pol,k){
+  const recs=results[pol], r=recs[k], sets=r.snap.length;
+  const done=recs.slice(0,k+1), hits=done.filter(x=>x.hit).length, total=done.length, miss=total-hits;
+  const time=done.reduce((a,x)=>a+x.t,0);
+  const f=x=>Number.isInteger(x)?x:x.toFixed(4);
+  let g='';
+  r.snap.forEach((row,s)=>{
+    g+=`<div class="row"><span class="sl">Set ${s}</span>`+row.map((v,w)=>{
+      const cls=(s===r.s&&w===r.w)?(r.hit?' hit':' miss'):'';
+      return `<span class="c${cls}">${v===null?'-':v}</span>`;}).join('')+'</div>';
+  });
+  const log=done.map(x=>`<div class="${x.hit?'h':'m'}">#${x.i+1} block ${x.b} -> set ${x.s}: ${x.hit?'HIT (way '+x.w+')':'MISS, loaded in way '+x.w+(x.ev!==null?', evicted block '+x.ev:'')} [${f(x.t)} ns]</div>`).join('');
+  const el=$('p-'+pol);
+  el.innerHTML=`<h2>${W}-Way BSA + ${pol}</h2>
+  <div class="grid">${g}</div>
+  <table>
+   <tr><td>Total memory accesses</td><td>${total}</td></tr>
+   <tr><td>Cache hits</td><td>${hits}</td></tr>
+   <tr><td>Cache misses</td><td>${miss}</td></tr>
+   <tr><td>Hit rate</td><td>${(hits/total*100).toFixed(2)}%</td></tr>
+   <tr><td>Miss rate</td><td>${(miss/total*100).toFixed(2)}%</td></tr>
+   <tr><td>Average memory access time</td><td>${f(time/total)} ns</td></tr>
+   <tr><td>Total memory access time</td><td>${f(time)} ns</td></tr>
+  </table>
+  <div class="log" tabindex="0" aria-label="${pol} trace log">${log}</div>`;
+  const lg=el.querySelector('.log');lg.scrollTop=lg.scrollHeight;
+}
+
+function run(){
+  clearInterval(timer);$('err').textContent='';
+  const B=+$('B').value,N=+$('N').value,tcache=+$('tcache').value,tmem=+$('tmem').value;
+  const pow2=x=>Number.isInteger(x)&&x>0&&(x&(x-1))===0;
+  if(!pow2(B)||B<2)return $('err').textContent='Block size must be a power of 2 and at least 2.';
+  if(!pow2(N)||N<W)return $('err').textContent=`Cache blocks must be a power of 2 and at least ${W} (one full 8-way set).`;
+  if(!(tcache>=0)||!(tmem>=0))return $('err').textContent='Times must be zero or greater.';
+  const seq=gen($('tc').value,N);
+  if(!seq.length||seq.some(x=>!Number.isInteger(x)||x<0||x>1023))
+    return $('err').textContent='Every block number must be a whole number from 0 to 1023.';
+  $('seq').textContent=`Sequence (${seq.length} accesses): ${seq.join(', ')}`;
+  const lt=$('lt').value==='1';4
+  results={LRU:sim(seq,B,N,lt,'LRU',tcache,tmem),MRU:sim(seq,B,N,lt,'MRU',tcache,tmem)};
+  const last=seq.length-1;
+  if($('mode').value==='final'){render('LRU',last);render('MRU',last);return;}
+  let k=0;render('LRU',0);render('MRU',0);
+  timer=setInterval(()=>{k++;render('LRU',k);render('MRU',k);if(k>=last)clearInterval(timer);},+$('spd').value||250);
+}
+
+$('run').onclick=run;
+$('skip').onclick=()=>{if(!results.LRU)return;clearInterval(timer);const l=results.LRU.length-1;render('LRU',l);render('MRU',l);};
+$('tc').onchange=()=>{$('cusw').hidden=$('tc').value!=='cus';};
+run();
+</script>
+</body>
+</html>
