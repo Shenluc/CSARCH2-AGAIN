@@ -1,40 +1,51 @@
-# CSARCH2 Simulation Project — Machine 9: 8-Way BSA Cache Simulator
+# CSARCH2 — Term 1 AY 2026–2027
+## Case Project #2: Machine 9 — 8-Way BSA Cache Simulator
 
-This is our web-based cache memory simulator for **Machine 9**, comparing **8-Way Block Set Associative (BSA) + LRU** and **8-Way BSA + MRU** side-by-side using the same memory access sequence.
+> **Live Deployment:** https://shenluc.github.io/CSARCH2-AGAIN/Cache.html  
+> **YouTube Walkthrough (5–8 mins):** [Insert Your 5–8 Minute Video Link Here]  
+> **Group Members:** 
+  * `Bolado, Gian`
+  * `Crisologo, Maria`
+  * `Himala, Tyrese`
+  * `Tizon, Lukas`
+    
+---
 
-* **Live Site:** https://shenluc.github.io/CSARCH2-AGAIN/Cache.html
-* **Video Walkthrough (YouTube):** [Insert Your 5–8 Minute Video Link Here]
-* **Group Members:** [Insert Name(s) Here]
+### Project Overview & Milestones
+We built a web-based interactive cache memory simulator for **Machine 9** to visualize and benchmark **8-Way Block Set Associative (BSA) + LRU** against **8-Way BSA + MRU** side-by-side under identical memory access patterns.
+
+* **Side-by-Side Architecture Engine:** Implemented dual 8-way set-associative cache engines running simultaneously on the same access trace, complete with real-time hit/miss counters, hit/miss rates, Average Memory Access Time (AMAT), and total memory access time.
+* **Interactive Trace & Snapshot Modes:** Built a toggleable execution viewer supporting both a **Step-by-step animated trace** (with adjustable playback speed and a *Skip to end* control) and an instant **Final snapshot**, paired with a live scrollable **Text Trace Log**.
+* **Comprehensive Test Suite & Edge-Case Verification:** Validated the simulator across all required sequences (**Sequential**, **Mid-repeat**, and **64-block Random**), custom manual inputs, read policy variations (**Non-load-through** vs. **Load-through**), boundary sizes, and invalid input guards.
 
 ---
 
-## System Specifications & Parameters
+### Technical Discussion & System Specifications
 
-### Cache Setup
+#### Cache Architecture & Mapping Rules
 * **Mapping:** 8-Way Block Set Associative ($8$ ways per set)
 * **Replacement Policies:** Least Recently Used (LRU) vs. Most Recently Used (MRU)
 * **Main Memory:** Fixed at **1024 blocks** (`0` to `1023`)
-* **Number of Sets:** $\text{Sets} = \frac{\text{Cache Blocks}}{8}$
-* **Set Placement:** $\text{Set} = \text{Block Number} \bmod \text{Sets}$
-* **Allocation Rule:** Empty ways in a set are filled first before any block gets evicted. When a set is full, LRU evicts the block with the oldest access timestamp, while MRU evicts the block with the newest access timestamp.
+* **Set Calculation & Placement:**
+  $$\text{Sets} = \frac{\text{Cache Blocks}}{8}, \qquad \text{Set Index} = \text{Block Number} \bmod \text{Sets}$$
+* **Allocation & Eviction Policy:** Empty ways within a target set are populated first before any eviction occurs. Once all 8 ways in a set are occupied, **LRU** evicts the block with the oldest access timestamp, whereas **MRU** evicts the block with the newest access timestamp.
 
-### User Inputs
-* **Block Size:** Power of 2, minimum `2` words (default: `4`).
-* **Cache Blocks:** Power of 2, minimum `8` blocks (default: `16`). We set the minimum to `8` instead of `4` because an 8-way set-associative cache needs at least $8$ blocks to form one complete set.
+#### User-Configurable Inputs
+* **Block Size:** Parameterized power of 2, minimum `2` words (default: `4` words).
+* **Cache Blocks ($n$):** Parameterized power of 2, minimum `8` blocks (default: `16` blocks). *Note: While the general spec allows a 4-block minimum, Machine 9 enforces an 8-block minimum because an 8-way set-associative cache requires at least $8$ blocks to form a single complete set.*
 * **Read Policy:** Toggle between **Non-load-through** and **Load-through**.
-* **Test Cases:**
-  * **Sequential:** Accesses blocks `0` to `2n - 1` and repeats the sequence twice.
-  * **Mid-repeat:** Accesses `0` to `n - 1`, repeats `0` to `2n - 1` twice, then reverses the entire pattern.
-  * **Random (64):** Generates 64 random block numbers from `0` to `1023`.
-  * **Custom:** Optional input box so we can test specific edge cases manually.
-* **Timing Inputs:** Adjustable cache access time (default: `1 ns`) and memory access time (default: `10 ns/word`).
-* **Display Mode:** Switch between **Step-by-step animation** (with adjustable speed and a "Skip to end" button) and **Final snapshot only**.
+* **Timing Parameters:** Adjustable **Cache Access Time** (default: `1 ns`) and **Main Memory Access Time** (default: `10 ns/word`).
+* **Test Sequences:**
+  * **Sequential:** Accesses `0` to `2n - 1` and repeats the sequence twice.
+  * **Mid-Repeat:** Accesses `0` to `n - 1`, repeats `0` to `2n - 1` twice, then reverses the entire pattern.
+  * **Random (64):** Generates 64 random block indices within `0` to `1023`.
+  * **Custom:** Optional manual sequence input for testing targeted edge cases.
 
-### Timing Formulas Used
-Since the project specs didn't provide fixed latency formulas, we made the cache and memory times editable in the UI and used standard cache timing equations:
+#### Latency & AMAT Formulas
+Because the specification leaves exact latency constants open, we exposed cache and memory access times in the UI and implemented standard architectural timing models:
 * **Cache Hit:** $\text{Cache Time}$
-* **Non-Load-Through Miss:** $\text{Cache Time} + (\text{Block Size} \times \text{Memory Time}) + \text{Cache Time}$ *(loads the whole block into the cache first, then reads the word from cache)*
-* **Load-Through Miss:** $\text{Cache Time} + \text{Memory Time}$ *(sends the requested word straight to the CPU as it arrives while the rest of the block loads)*
+* **Non-Load-Through Miss:** $\text{Cache Time} + (\text{Block Size} \times \text{Memory Time}) + \text{Cache Time}$ *(fetches the entire block into cache before delivering the requested word)*
+* **Load-Through Miss:** $\text{Cache Time} + \text{Memory Time}$ *(forwards the requested word directly to the CPU as it arrives while the remainder of the block loads in parallel)*
 
 ---
 
