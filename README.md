@@ -2,7 +2,7 @@
 ## Case Project #2: Machine 9 — 8-Way BSA Cache Simulator
 
 > **Live Deployment:** https://shenluc.github.io/CSARCH2-AGAIN/Cache.html  
-> **YouTube Walkthrough (5–8 mins):** https://youtu.be/aNffXpue_Rg?si=tY8QPFRZyP2fmRSQ
+> **YouTube Walkthrough (5–8 mins):** https://youtu.be/aNffXpue_Rg?si=tY8QPFRZyP2fmRSQ  
 > **Group Members:** 
   * `Bolado, Gian`
   * `Crisologo, Maria`
