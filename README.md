@@ -55,7 +55,7 @@ For our baseline runs, we used **Block Size = 4 words**, **Cache Blocks = 16** (
 ## Screenshots & Test Case Analysis
 
 ### 1. Sequential Sequence (Baseline: Block Size = 4, Cache Blocks = 16, Non-Load-Through)
-![Sequential Test Case](screenshots/01_sequential_non_load_through.png)
+![Sequential Test Case](SCREENSHOTS/01_sequential_non_load_through.png)
 * **Input & Sequence:** $64$ total accesses (`0..31` repeated twice). Even blocks map to `Set 0` and odd blocks map to `Set 1`, meaning $16$ blocks compete for $8$ ways per set.
 * **Observation & Analysis:**
   * **LRU (`0.00%` hit rate — 0 hits, 64 misses):** Once each set fills with blocks `0..15`, blocks `16..31` overwrite the oldest entries (`0..15`). When the sequence loops back to `0`, every block needed has already been evicted, resulting in complete cache thrashing and a `42.00 ns` AMAT (`2688 ns` total).
