@@ -41,7 +41,7 @@ td{padding:3px 6px;border-bottom:1px solid var(--line)}td:last-child{text-align:
 <div class="card">
 <div class="controls">
   <label>Block size (words)<input id="B" type="number" value="4" min="2"></label>
-  <label>Cache blocks<input id="N" type="number" value="16" min="8"></label>
+  <label>Cache blocks<input id="N" type="number" value="16" min="4"></label>
   <label>Read policy<select id="lt"><option value="0">Non-load-through</option><option value="1">Load-through</option></select></label>
   <label>Test case<select id="tc"><option value="seq">Sequential</option><option value="mid">Mid-repeat</option><option value="rnd">Random (64)</option><option value="cus">Custom</option></select></label>
   <label>Cache time (ns)<input id="tcache" type="number" value="1" min="0" step="any"></label>
@@ -77,7 +77,7 @@ function gen(type,n){
 
 // Simulate one replacement policy; returns per-access records with cache snapshots.
 function sim(seq,B,N,lt,pol,tc,tm){
-  const sets=N/W, cache=Array.from({length:sets},()=>Array(W).fill(null));
+const ways=Math.min(W,N), sets=N/ways, cache=Array.from({length:sets},()=>Array(ways).fill(null));
   const recs=[];
   seq.forEach((b,i)=>{
     const s=b%sets, set=cache[s];
@@ -87,7 +87,7 @@ function sim(seq,B,N,lt,pol,tc,tm){
       w=set.findIndex(x=>!x);                      // free way first
       if(w<0){                                     // set full: evict by policy
         w=0;
-        for(let k=1;k<W;k++) if(pol==='LRU'?set[k].t<set[w].t:set[k].t>set[w].t) w=k;
+        for(let k=1;k<ways;k++) if(pol==='LRU'?set[k].t<set[w].t:set[k].t>set[w].t) w=k;
         ev=set[w].b;
       }
       set[w]={b,t:i};
@@ -131,13 +131,13 @@ function run(){
   const B=+$('B').value,N=+$('N').value,tcache=+$('tcache').value,tmem=+$('tmem').value;
   const pow2=x=>Number.isInteger(x)&&x>0&&(x&(x-1))===0;
   if(!pow2(B)||B<2)return $('err').textContent='Block size must be a power of 2 and at least 2.';
-  if(!pow2(N)||N<W)return $('err').textContent=`Cache blocks must be a power of 2 and at least ${W} (one full 8-way set).`;
+  if(!pow2(N)||N<4)return $('err').textContent='Cache blocks must be a power of 2 and at least 4.';
   if(!(tcache>=0)||!(tmem>=0))return $('err').textContent='Times must be zero or greater.';
   const seq=gen($('tc').value,N);
   if(!seq.length||seq.some(x=>!Number.isInteger(x)||x<0||x>1023))
     return $('err').textContent='Every block number must be a whole number from 0 to 1023.';
   $('seq').textContent=`Sequence (${seq.length} accesses): ${seq.join(', ')}`;
-  const lt=$('lt').value==='1';4
+  const lt=$('lt').value==='1';
   results={LRU:sim(seq,B,N,lt,'LRU',tcache,tmem),MRU:sim(seq,B,N,lt,'MRU',tcache,tmem)};
   const last=seq.length-1;
   if($('mode').value==='final'){render('LRU',last);render('MRU',last);return;}
