@@ -2,7 +2,7 @@
 
 This is our web-based cache memory simulator for **Machine 9**, comparing **8-Way Block Set Associative (BSA) + LRU** and **8-Way BSA + MRU** side-by-side using the same memory access sequence.
 
-* **Live Site:** [Insert Your Deployment Link Here]
+* **Live Site:** https://shenluc.github.io/CSARCH2-AGAIN/Cache.html
 * **Video Walkthrough (YouTube):** [Insert Your 5–8 Minute Video Link Here]
 * **Group Members:** [Insert Name(s) Here]
 
