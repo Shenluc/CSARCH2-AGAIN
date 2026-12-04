@@ -65,7 +65,7 @@ For our baseline runs, we used **Block Size = 4 words**, **Cache Blocks = 16** (
 ---
 
 ### 2. Mid-Repeat Blocks (Baseline: Block Size = 4, Cache Blocks = 16, Non-Load-Through)
-![Mid-Repeat Test Case](screenshots/02_mid_repeat_non_load_through.png)
+![Mid-Repeat Test Case](SCREENSHOTS/02_mid_repeat_non_load_through.png)
 * **Input & Sequence:** $160$ total accesses (`0..15`, `0..31`, `0..31`, followed by the reverse `15..0`, `31..0`, `31..0`).
 * **Observation & Analysis:**
   * **LRU (`36.25%` hit rate — 58 hits, 102 misses):** LRU gets `16` immediate hits when `0..15` repeats at the beginning, suffers thrashing during the `0..31` sweep, and then performs strongly once the sequence reverses because the blocks accessed right before the turnaround are still sitting in the cache.
@@ -75,7 +75,7 @@ For our baseline runs, we used **Block Size = 4 words**, **Cache Blocks = 16** (
 ---
 
 ### 3. Random Sequence (Baseline: Block Size = 4, Cache Blocks = 16, Non-Load-Through)
-![Random Test Case](screenshots/03_random_non_load_through.png)
+![Random Test Case](SCREENSHOTS/03_random_non_load_through.png)
 * **Input & Sequence:** $64$ randomly generated block addresses across the full `0..1023` main memory range.
 * **Observation & Analysis:**
   * **LRU vs. MRU (`~0.00%–3.13%` hit rate):** Because the cache can only hold $16$ out of $1024$ blocks ($1.56\%$ of main memory) and the requests have no spatial or temporal pattern, both policies show nearly identical hit/miss counts (typically $0$ to $2$ hits) and AMAT (`~40.72–42.00 ns`).
@@ -84,7 +84,7 @@ For our baseline runs, we used **Block Size = 4 words**, **Cache Blocks = 16** (
 ---
 
 ### 4. Read Policy Variation: Load-Through (Mid-Repeat, Block Size = 4, Cache Blocks = 16)
-![Load-Through Policy](screenshots/04_mid_repeat_load_through.png)
+![Load-Through Policy](SCREENSHOTS/04_mid_repeat_load_through.png)
 * **Input & Sequence:** Same parameters and `160`-access Mid-Repeat sequence as Test Case 2, with Read Policy switched to **Load-through**.
 * **Observation & Analysis:**
   * The final cache state, hit counts (`58` for LRU, `54` for MRU), and miss counts (`102` for LRU, `106` for MRU) are identical to Non-load-through because read policy does not change how blocks are mapped or evicted.
@@ -93,7 +93,7 @@ For our baseline runs, we used **Block Size = 4 words**, **Cache Blocks = 16** (
 ---
 
 ### 5. Larger Cache & Recommended Block Size (Block Size = 16, Cache Blocks = 32, Load-Through)
-![Larger Cache](screenshots/05_larger_cache_32blocks_16words.png)
+![Larger Cache](SCREENSHOTS/05_larger_cache_32blocks_16words.png)
 * **Input & Sequence:** Block Size increased to `16 words` (meeting the spec's recommended `16 words or more`), Cache Blocks increased to `32` ($4$ sets of $8$ ways), running the Sequential test case (`0..63` repeated twice, `128` accesses) with Load-through.
 * **Observation & Analysis:**
   * Increasing cache blocks from `16` to `32` splits incoming addresses across `Set 0` through `Set 3` (`block % 4`).
@@ -103,7 +103,7 @@ For our baseline runs, we used **Block Size = 4 words**, **Cache Blocks = 16** (
 ---
 
 ### 6. Minimum Boundary Edge Case (Block Size = 2, Cache Blocks = 8, Non-Load-Through)
-![Minimum Edge Case](screenshots/06_edge_min_size_8blocks_2words.png)
+![Minimum Edge Case](SCREENSHOTS/06_edge_min_size_8blocks_2words.png)
 * **Input & Sequence:** Minimum valid values—Block Size = `2 words` and Cache Blocks = `8 blocks`—running the Sequential test case (`0..15` repeated twice, `32` accesses).
 * **Observation & Analysis:**
   * With $8$ cache blocks and $8$-way associativity, $\text{Sets} = \frac{8}{8} = 1$, meaning all blocks map to `Set 0` and the cache effectively operates as a single 8-block fully associative set.
@@ -112,7 +112,7 @@ For our baseline runs, we used **Block Size = 4 words**, **Cache Blocks = 16** (
 ---
 
 ### 7. Step-by-Step Animation Mode (Mid-Run Trace)
-![Step-by-Step Animation](screenshots/07_step_by_step_animation.png)
+![Step-by-Step Animation](SCREENSHOTS/07_step_by_step_animation.png)
 * **Input & Sequence:** Baseline Sequential test case viewed in **Step-by-step animation** mode (`500 ms/step`), captured mid-execution.
 * **Observation & Analysis:**
   * Demonstrates the live execution trace required by the specs: the active cache way is highlighted in green on a hit or orange on a miss, the statistics table updates dynamically after every memory access, and the scrollable text log records each hit, miss, target way, evicted block, and access latency in real time.
@@ -120,7 +120,7 @@ For our baseline runs, we used **Block Size = 4 words**, **Cache Blocks = 16** (
 ---
 
 ### 8. Input Validation & Error Handling
-![Validation Error](screenshots/08_error_handling_validation.png)
+![Validation Error](SCREENSHOTS/08_error_handling_validation.png)
 * **Input & Sequence:** Invalid input entered (`Block size = 3`, which is not a power of 2, or `Cache blocks = 4`, which is below the 8-block minimum for an 8-way cache).
 * **Observation & Analysis:**
   * Clicking **Run simulation** halts execution before modifying the cache state and displays a clear inline error alert explaining the constraint (`Block size must be a power of 2 and at least 2` / `Cache blocks must be a power of 2 and at least 8`), confirming that invalid edge cases are caught cleanly.
